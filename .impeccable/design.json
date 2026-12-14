@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 2,
+  "title": "MBS: gestor de ventanas y aplicaciones originales",
+  "extensions": {
+    "platform": "Rust / eframe / egui 0.29.1 sobre Windows",
+    "scope": "Interiores Nativo originales preservados. Glass en superficies, cards y hovers. Tema global desde Ajustes; cabecera40 y controles compartidos MBS autorizados por referencia del usuario.",
+    "mbs": {
+      "styles": [
+        "Nativo",
+        "Glass"
+      ],
+      "defaults": {
+        "gap": 8,
+        "radius": 10,
+        "depth": 45,
+        "opacity": 86
+      },
+      "ranges": {
+        "gap": [
+          0,
+          20
+        ],
+        "radius": [
+          0,
+          20
+        ],
+        "depth": [
+          0,
+          100
+        ],
+        "opacity": [
+          70,
+          98
+        ]
+      },
+      "maximized": "Sin separación ni radio",
+      "geometry": "Celdas lógicas intactas; presentation_rect aplica separación visual",
+      "backdrop": "Fondo de escritorio a 192x108, blur sigma7; no otras ventanas",
+      "persistence": "LOCALAPPDATA/MBS/appearance.conf",
+      "material": "Cada superficie muestrea wallpaper difuminado y aplica tinte translúcido independiente; texto opaco, borde legible; Native passthrough exacto.",
+      "state": "Estado canónico por frame, vista previa en vivo, guardado al finalizar ajuste",
+      "theme": "Tema claro/oscuro único desde Ajustes. Explorador lee la preferencia canónica por frame; sin estado ni interruptor de tema propios.",
+      "windowChrome": {
+        "source": "src/mbs/chrome.rs",
+        "titleBarHeight": 40,
+        "constant": "crate::mbs::TITLE_BAR_HEIGHT",
+        "capsuleSize": [
+          114,
+          30
+        ],
+        "rightMargin": 12,
+        "glyphs": "menos y cruz con trazos redondeados; maximizar con cuadrado sólido; restaurar con dos formas superpuestas",
+        "scope": "marco compartido en Nativo y Glass; preservar interiores y comportamiento"
+      }
+    },
+    "sources": [
+      "src/mbs.rs",
+      "src/mbs/appearance.rs",
+      "src/settings_app/mbs_appearance.rs",
+      "src/mbs/chrome.rs"
+    ],
+    "restorationEvidence": "target/restore-settings-evidence/report.json y target/explorer-recovered-before-turn.rs",
+    "protectedCodeHashes": "target/before-app-restore-20261028/mbs-protected.json",
+    "explorerQuickAccess": {
+      "cards": "Relleno local opaco en ambos materiales y hover; nunca re-muestrear wallpaper dentro de la tarjeta",
+      "icons": "Chips opacos, glifos semánticos con luminosidad por tema y contraste >=4.5:1"
+    },
+    "taskbarOwnWindowPreview": "Dibujo aislado por ventana/instancia; excluir ventanas superpuestas y conservar al minimizar",
+    "detailedSubmenu": "Máximo368×380 unidades lógicas; limitar al espacio libre junto a la barra, reflujo de grupos estrechos y scroll vertical en alturas pequeñas. Páginas expandidas exclusivas sin controles anteriores debajo de Glass.",
+    "musicIdentity": "Identidad de sesión real, fuentes musicales verificables, nota para reproducción local; excluir navegador genérico y vídeo nativo explícito. Controles dirigidos a la sesión mostrada.",
+    "unicodeText": "Fuentes de respaldo Windows para glifos ausentes conservando familia latina; lectura UTF8/UTF16. Cobertura de caracteres, no traducción automática.",
+    "notificationActivation": "Conservar composición; controles circulares32 con separación6. Cuerpo expandido abre destino de toast o app de origen; no inferir comandos del mensaje.",
+    "desktopDrawers": {
+      "expandedSpan": 2,
+      "compactSpan": 1,
+      "overlayRadius": 28,
+      "overlayTitle": 17,
+      "shadowOffset": 5,
+      "shadowBlur": 16,
+      "persistence": "app-drawers.sqlite",
+      "behavior": "References only; preserve hidden preferred cells and member order",
+      "dropChoices": "Dropping on another icon offers Open, Create drawer and Cancel. Dropping on an existing drawer adds the selection directly.",
+      "memberDrag": "Reorder inside or drop on the desktop to select the nearest free cell and close the drawer. Keep the member if the grid is full.",
+      "memberFeedback": "Show desktop blue on press or drag. Only header buttons highlight on hover, with a muted red circle for Close.",
+      "openSpan": 3,
+      "controls": 26,
+      "material": "Canonical paint_system_material / material_ink; live wallpaper backdrop",
+      "motion": {
+        "enterMs": 240,
+        "exitMs": 160,
+        "easing": "cubic ease out",
+        "anchor": "source card; preserve right/bottom edge when expanding inward",
+        "interruptible": true
+      },
+      "closedAction": "Open drawer from any preview icon",
+      "visibleGrid": [
+        3,
+        3
+      ]
+    },
+    "wallpaperGallery": {
+      "permanentLastTile": "Agregar",
+      "formats": [
+        "image",
+        "gif",
+        "video",
+        "html"
+      ],
+      "htmlImport": "Gallery only",
+      "persistence": "wallpapers.sqlite",
+      "copies": false,
+      "renderer": "Video: Media Foundation with source timestamps; GIF/HTML: WebView2 composition visual, Direct3D11 BGRA readback with two nonblocking staging slots",
+      "desktopHtmlInput": "Native mouse events only on free desktop; shell, app windows, icons and drawers block input",
+      "desktopHtmlSelection": "Normal marquee drag without modifiers; primary HTML press is deferred until release confirms a short click, movement remains interactive",
+      "galleryPreview": "In-memory static posters; one hover player; HTML hover movement only, clicks select the wallpaper; player released on exit",
+      "frameQueue": 1,
+      "dynamicBackdropIntervalMs": 500
+    },
+    "desktopGrid": {
+      "square": true,
+      "leadingInset": 12,
+      "selectionSize": [
+        80,
+        80
+      ],
+      "iconSize": 38,
+      "appIconShape": "Huawei-style superellipse; existing tile colors retained, recognized flat browser logos on white, transparent silhouettes and VirtualBox unchanged",
+      "labelSize": 11.5,
+      "labelMaxWidth": 80,
+      "leftover": "distributed gutters per axis; final row and column reach the taskbar-reserved work area",
+      "persistence": "preferred logical cells unchanged",
+      "referenceSide": 96,
+      "cellSizing": "one adaptive square side for both axes",
+      "trailingInset": 0
+    }
+  },
+  "components": [
+    {
+      "name": "MBS window chrome",
+      "source": "src/mbs/chrome.rs",
+      "role": "Cabecera y controles de ventana compartidos",
+      "height": 40,
+      "capsule": [
+        114,
+        30
+      ],
+      "rightMargin": 12
+    }
+  ],
+  "narrative": {
+    "northStar": "MBS personalizable; aplicaciones originales",
+    "rules": [
+      {
+        "name": "Reversibilidad",
+        "body": "Glass puede cambiar los materiales, pero Nativo recupera los colores originales. Se conservan composición, fuentes e iconografía interiores; la cabecera y los controles compartidos siguen la nueva referencia autorizada."
+      },
+      {
+        "name": "Personalización acabada",
+        "body": "Controles MBS en tarjetas adaptables; Glass con gota legible; Ajustes sin desplazamiento horizontal."
+      },
+      {
+        "name": "Tema y marco compartidos",
+        "body": "Ajustes controla el tema del Explorador. MBS centraliza la cabecera40 y la cápsula114×30 con margen derecho12; las apps no mantienen variantes independientes."
+      }
+    ],
+    "dos": [
+      "Conservar mosaico, separación, esquinas y efectos aprobados.",
+      "Preservar las funciones y la personalización MBS.",
+      "Verificar ambas direcciones del cambio de material y contraste sobre fondos extremos."
+    ],
+    "donts": [
+      "No imponer el rediseño interno rechazado.",
+      "No eliminar marcos o colores originales por criterios de una skill."
+    ]
+  }
+}

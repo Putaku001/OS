@@ -1,0 +1,47 @@
+# Compilaciones de Cargo y archivos temporales de Rust
+/target/
+/target_*/
+/.codex-target*/
+**/*.rs.bk
+*.pdb
+
+# Capturas, diagnósticos y respaldos locales
+/.impeccable/review/
+/.serena/
+/respaldo_file_manager_original/
+*.log
+*.tmp
+*.dmp
+*.bak
+
+# Estado local de MBS y de WebView2
+desktop-layout.bin
+appearance.conf
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.WebView2/
+
+# Configuración privada y credenciales
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+/.cargo/credentials
+/.cargo/credentials.toml
+
+# Editores y archivos del sistema
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+Desktop.ini
+.DS_Store
