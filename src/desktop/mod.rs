@@ -28,6 +28,7 @@ mod radios;
 mod wlan;
 mod custom_cursors;
 mod desktop_names;
+mod percival;
 mod radial_geometry;
 mod radial_menu;
 mod shell_verbs;

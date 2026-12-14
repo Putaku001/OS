@@ -573,6 +573,7 @@ fn desktop_usable_rect(desktop_rect: Rect) -> Rect {
     )
 }
 
+#[cfg(debug_assertions)]
 fn desktop_grid_position(index: usize, usable: Rect, occupied: &[Pos2]) -> Pos2 {
     let rows = desktop_grid_rows(usable);
     let total = desktop_grid_total_cells(usable).max(1);

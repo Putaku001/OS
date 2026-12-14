@@ -1,0 +1,10 @@
+[package]
+name = "stellar-mock"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Simulador local del segundo entorno de Rime OS"
+publish = false
+
+[dependencies]
+percival-core = { path = "../percival-core", default-features = false }

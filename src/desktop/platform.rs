@@ -34,7 +34,8 @@ mod platform {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Power::SetSuspendState;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        keybd_event, KEYEVENTF_KEYUP, VK_LWIN, VK_RWIN, VK_VOLUME_DOWN, VK_VOLUME_UP,
+        keybd_event, KEYEVENTF_KEYUP, VK_CONTROL, VK_LCONTROL, VK_LWIN, VK_RCONTROL, VK_RWIN,
+        VK_VOLUME_DOWN, VK_VOLUME_UP,
     };
     use windows::Win32::UI::Shell::{
         FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music,
@@ -64,11 +65,28 @@ mod platform {
     static START_KEY_PRESSED: AtomicBool = AtomicBool::new(false);
     static START_KEY_HELD: AtomicBool = AtomicBool::new(false);
     static START_KEY_USED: AtomicBool = AtomicBool::new(false);
+    thread_local! {
+        static CTRL_HELD: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    }
 
     unsafe extern "system" fn start_key_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if code >= 0 {
             let event = wparam.0 as u32;
             let data = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
+            let ctrl = match data.vkCode as u16 {
+                key if key == VK_LCONTROL.0 => 1,
+                key if key == VK_RCONTROL.0 => 2,
+                key if key == VK_CONTROL.0 => 4,
+                _ => 0,
+            };
+            if ctrl != 0 {
+                let held = CTRL_HELD.get();
+                if event == WM_KEYDOWN || event == WM_SYSKEYDOWN {
+                    CTRL_HELD.set(held | ctrl);
+                } else if event == WM_KEYUP || event == WM_SYSKEYUP {
+                    CTRL_HELD.set(held & !ctrl);
+                }
+            }
             let is_start_key = data.vkCode == VK_LWIN.0 as u32 || data.vkCode == VK_RWIN.0 as u32;
             if is_start_key {
                 let mut foreground_process = 0u32;
@@ -82,10 +100,12 @@ mod platform {
                     }
                 } else if owns_foreground && (event == WM_KEYDOWN || event == WM_SYSKEYDOWN) {
                     if !START_KEY_HELD.swap(true, Ordering::Relaxed) {
-                        START_KEY_USED.store(false, Ordering::Relaxed);
+                        START_KEY_USED.store(CTRL_HELD.get() != 0, Ordering::Relaxed);
                     }
                 }
                 if owns_foreground {
+                    // Allow earlier observers (Percival) to see Win even when MBS owns Start.
+                    let _ = CallNextHookEx(HHOOK::default(), code, wparam, lparam);
                     return LRESULT(1);
                 }
             } else if START_KEY_HELD.load(Ordering::Relaxed)

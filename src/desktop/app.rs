@@ -56,6 +56,7 @@ impl DesktopApp {
 
         Self {
             mbs: crate::mbs::MbsManager::default(),
+            percival: percival::Overlay::connect(&cc.egui_ctx),
             wallpaper,
             previous_wallpaper: None,
             wallpaper_transition: 1.0,
@@ -232,6 +233,7 @@ impl eframe::App for DesktopApp {
         settings_app::inject_wallpaper_gallery_review(ctx, raw_input);
         self.inject_wallpaper_desktop_review(ctx, raw_input);
         self.inject_radial_review(ctx, raw_input);
+        self.percival.review_selector(ctx, raw_input);
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
@@ -244,6 +246,15 @@ impl eframe::App for DesktopApp {
         if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::F11)) {
             let fullscreen = ctx.input(|input| input.viewport().fullscreen.unwrap_or(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
+        }
+        self.percival.sync(ctx);
+        if self.percival.covers_desktop() {
+            self.paint_environment(ctx);
+            self.forward_wallpaper_input(ctx);
+            custom_cursors::paint(self, ctx);
+            #[cfg(debug_assertions)]
+            self.capture_visual_review(ctx);
+            return;
         }
         let actions = crate::shortcuts::dispatch(ctx);
         if !self.desktop_context.active() {
@@ -308,6 +319,7 @@ impl eframe::App for DesktopApp {
                 self.system_appearance = preferences.system_appearance;
                 #[cfg(debug_assertions)]
                 self.prepare_system_visual_review(ctx);
+                self.update_percival(rect);
                 self.handle_desktop_context_menu(ctx, rect);
                 self.paint_desktop_background(ctx, ui, rect);
                 self.paint_custom_desktop_grid(ui, rect);
@@ -328,7 +340,10 @@ impl eframe::App for DesktopApp {
                 self.paint_app_windows(ctx, work_rect, settings_preview);
                 self.update_native_window_focus(ctx);
                 let zones = self.visible_window_zones(ctx);
-                let split_occluders = self.split_control_occluders(ctx);
+                let mut split_occluders = self.split_control_occluders(ctx);
+                if let Some(layout) = self.percival.layout {
+                    split_occluders.extend([layout.bar, layout.metrics]);
+                }
                 crate::mbs::paint_split_control(
                     ctx,
                     work_rect,
@@ -366,6 +381,9 @@ impl eframe::App for DesktopApp {
                 self.paint_push_notification_overlay(ctx, rect);
                 self.paint_connectivity_notice(ctx, rect);
                 self.paint_context_menu(ctx, rect);
+                self.paint_percival(ctx);
+                self.percival.show_menu(ctx, rect, system_surface_palette(&self.system_appearance));
+                self.percival.fade(ctx);
             });
         self.forward_wallpaper_input(ctx);
         settings_app::finish_wallpaper_gallery_frame(ctx);

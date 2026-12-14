@@ -13,6 +13,7 @@ const ENABLE_WINDOWS_DESKTOP_ITEMS: bool = true;
 
 struct DesktopApp {
     mbs: crate::mbs::MbsManager,
+    percival: percival::Overlay,
     wallpaper: TextureHandle,
     previous_wallpaper: Option<TextureHandle>,
     wallpaper_transition: f32,

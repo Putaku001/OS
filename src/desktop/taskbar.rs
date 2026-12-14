@@ -993,8 +993,8 @@ pub(crate) fn paint_taskbar_design_preview(
         scale,
         preview_icon_scale,
         Color32::from_rgba_unmultiplied(248, 250, 255, (235.0 * assistant_reveal) as u8),
-        0.0,
-        0.0,
+        [0.0; 2],
+        1.0,
     );
 
     if mode != crate::settings_app::TaskbarMode::FullBar {
@@ -1319,6 +1319,69 @@ fn preview_surface_rounding(radius: f32, attached_top: bool, attached_bottom: bo
     }
 }
 
+#[derive(Clone, Copy)]
+struct AssistantTray {
+    scale: f32,
+    ring: Rect,
+    search: Rect,
+    surface: Rect,
+}
+
+impl AssistantTray {
+    fn new(rect: Rect, vertical: bool, scale: f32, extent: f32) -> Self {
+        // Measure the controls against the original shelf, never the animated pill.
+        let (ring, search) = if vertical {
+            (
+                Rect::from_center_size(
+                    pos2(rect.center().x, rect.top() + rect.height() * 0.30),
+                    vec2(rect.width() - 8.0, rect.height() * 0.38),
+                ),
+                Rect::from_center_size(
+                    pos2(rect.center().x, rect.top() + rect.height() * 0.72),
+                    vec2(rect.width() - 8.0, rect.height() * 0.34),
+                ),
+            )
+        } else {
+            (
+                Rect::from_center_size(
+                    pos2(rect.left() + 34.0 * scale, rect.center().y),
+                    vec2(58.0 * scale, rect.height() - 12.0 * scale),
+                ),
+                Rect::from_min_max(
+                    pos2(rect.left() + 68.0 * scale, rect.top() + 6.0 * scale),
+                    pos2(rect.right() - 7.0 * scale, rect.bottom() - 6.0 * scale),
+                ),
+            )
+        };
+        let compact = Rect::from_center_size(ring.center(), Vec2::splat(48.0 * scale));
+        let surface = Rect::from_min_max(
+            compact.min.lerp(rect.min, extent),
+            compact.max.lerp(rect.max, extent),
+        );
+        Self { scale, ring, search, surface }
+    }
+}
+
+#[test]
+fn assistant_tray_contracts_around_a_fixed_ring_on_both_axes() {
+    for (vertical, size) in [(true, vec2(56., 104.)), (false, vec2(192., 56.))] {
+        for scale in [0.75, 1.0, 1.25] {
+            let rect = Rect::from_min_size(pos2(12., 14.), size * scale);
+            let full = AssistantTray::new(rect, vertical, scale, 1.);
+            assert_eq!(full.surface, rect);
+            let compact = AssistantTray::new(rect, vertical, scale, 0.);
+            assert!(compact.surface.center().distance(full.ring.center()) < 0.001);
+            assert!((compact.surface.size() - Vec2::splat(48. * scale)).length() < 0.001);
+            assert!(!compact.surface.contains(full.search.center()));
+            for extent in [0.0, 0.25, 0.5, 0.75] {
+                let layout = AssistantTray::new(rect, vertical, scale, extent);
+                assert_eq!(layout.ring, full.ring);
+                assert!(rect.contains_rect(layout.surface));
+            }
+        }
+    }
+}
+
 fn paint_assistant_tray_visual(
     painter: &Painter,
     rect: Rect,
@@ -1326,8 +1389,8 @@ fn paint_assistant_tray_visual(
     scale: f32,
     icon_scale: f32,
     fg: Color32,
-    assistant_press: f32,
-    search_press: f32,
+    [assistant_press, search_press]: [f32; 2],
+    search_alpha: f32,
 ) {
     let assistant_center = tray_pressed_center(
         pos2(rect.left() + 34.0 * scale, rect.center().y),
@@ -1350,6 +1413,10 @@ fn paint_assistant_tray_visual(
         FontId::proportional(27.0 * scale * icon_scale),
         fg,
     );
+    if search_alpha <= 0.0 {
+        return;
+    }
+    let fg = fg.gamma_multiply(search_alpha);
     painter.line_segment(
         [
             pos2(divider_x, rect.top() + 13.0 * scale),
@@ -1357,7 +1424,7 @@ fn paint_assistant_tray_visual(
         ],
         Stroke::new(
             1.0,
-            Color32::from_rgba_unmultiplied(255, 255, 255, (35.0 * reveal) as u8),
+            Color32::from_rgba_unmultiplied(255, 255, 255, (35.0 * reveal * search_alpha) as u8),
         ),
     );
     painter.text(
@@ -1484,8 +1551,9 @@ impl DesktopApp {
         let current_bar_rect = self.taskbar_rect(desktop_rect, ease_out_cubic(self.taskbar_reveal));
         let current_tray_rect =
             self.system_tray_rect(desktop_rect, ease_out_cubic(self.system_tray_reveal));
-        let current_assistant_rect =
-            self.assistant_tray_rect(desktop_rect, ease_out_cubic(self.assistant_tray_reveal));
+        let current_assistant_rect = self
+            .assistant_layout(self.assistant_tray_rect(desktop_rect, ease_out_cubic(self.assistant_tray_reveal)))
+            .surface;
         let pointer_on_bar = pointer.is_some_and(|pos| current_bar_rect.expand(8.0).contains(pos));
         let pointer_on_taskbar_preview = self
             .taskbar_preview_rect
@@ -1566,7 +1634,7 @@ impl DesktopApp {
             0.0
         };
         let assistant_target =
-            if components_always_visible || pointer_near_assistant || pointer_on_assistant {
+            if components_always_visible || pointer_near_assistant || pointer_on_assistant || self.percival.menu_open() {
                 1.0
             } else {
                 0.0
@@ -2492,6 +2560,16 @@ impl DesktopApp {
         )
     }
 
+    fn assistant_layout(&self, rect: Rect) -> AssistantTray {
+        let vertical = self.taskbar_is_vertical();
+        let scale = (self.taskbar_height() / TASKBAR_HEIGHT).min(if vertical {
+            rect.height() / 104.0
+        } else {
+            rect.width() / 192.0
+        });
+        AssistantTray::new(rect, vertical, scale, self.percival.search_extent())
+    }
+
     fn paint_assistant_tray(
         &mut self,
         ui: &mut Ui,
@@ -2501,136 +2579,89 @@ impl DesktopApp {
         paint_surface: bool,
     ) {
         let rect = self.assistant_tray_rect(desktop_rect, reveal);
+        let AssistantTray { scale, ring, search, surface } = self.assistant_layout(rect);
+        let extent = self.percival.search_extent();
+        let assistant = ui.interact(
+            ring.intersect(surface),
+            ui.id().with("assistant-tray-button"),
+            Sense::click(),
+        );
+        self.percival.ring_button(ring, assistant.clicked());
+        let search_button = (!self.percival.menu_open()).then(|| {
+            ui.interact(search, ui.id().with("assistant-tray-search"), Sense::click())
+        });
+        for (level, button) in self.assistant_press_levels.iter_mut()
+            .zip([Some(&assistant), search_button.as_ref()])
+        {
+            if button.is_some_and(|b| b.hovered()) {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            let pressed = button.is_some_and(|b| b.is_pointer_button_down_on());
+            animate_level(level, if pressed { 1.0 } else { 0.0 }, dt, 24.0, 15.0);
+        }
+
         if paint_surface {
+            let mut rounding = self.taskbar_surface_rounding(surface);
+            let radius = 24.0 * scale;
+            for corner in [&mut rounding.nw, &mut rounding.ne, &mut rounding.sw, &mut rounding.se] {
+                *corner = egui::lerp(radius..=*corner, extent);
+            }
             self.paint_system_material(
                 ui.painter(),
-                rect,
-                self.taskbar_surface_rounding(rect),
+                surface,
+                rounding,
                 reveal,
                 self.taskbar_settings.show_borders,
             );
         }
-
-        let scale = (self.taskbar_height() / TASKBAR_HEIGHT).min(if self.taskbar_is_vertical() {
-            rect.height() / 104.0
-        } else {
-            rect.width() / 192.0
-        });
-        let icon_scale = self.taskbar_settings.icon_scale / 100.0;
-        let fg = self.material_ink(rect, reveal).fg;
-        if self.taskbar_is_vertical() {
-            let top = Rect::from_center_size(
-                pos2(rect.center().x, rect.top() + rect.height() * 0.30),
-                vec2(rect.width() - 8.0, rect.height() * 0.38),
+        // The ring keeps its own glass button even on a shared, full-width shelf.
+        if extent < 1.0 {
+            let strength = (1.0 - extent) * reveal;
+            let radius = 24.0 * scale;
+            ui.painter().circle_filled(
+                ring.center(), radius, Color32::WHITE.gamma_multiply(0.12 * strength),
             );
-            let bottom = Rect::from_center_size(
-                pos2(rect.center().x, rect.top() + rect.height() * 0.72),
-                vec2(rect.width() - 8.0, rect.height() * 0.34),
-            );
-            let assistant = ui.interact(top, ui.id().with("assistant-tray-button"), Sense::click());
-            let search = ui.interact(
-                bottom,
-                ui.id().with("assistant-tray-search"),
-                Sense::click(),
-            );
-            if assistant.hovered() || search.hovered() {
-                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            if !paint_surface || !self.taskbar_settings.show_borders {
+                ui.painter().circle_stroke(
+                    ring.center(), radius,
+                    Stroke::new(0.8, Color32::WHITE.gamma_multiply(0.38 * strength)),
+                );
             }
-            animate_level(
-                &mut self.assistant_press_levels[0],
-                if assistant.is_pointer_button_down_on() {
-                    1.0
-                } else {
-                    0.0
-                },
-                dt,
-                24.0,
-                15.0,
-            );
-            animate_level(
-                &mut self.assistant_press_levels[1],
-                if search.is_pointer_button_down_on() {
-                    1.0
-                } else {
-                    0.0
-                },
-                dt,
-                24.0,
-                15.0,
-            );
+        }
+
+        let icon_scale = self.taskbar_settings.icon_scale / 100.0;
+        // Sample the same background throughout the motion to avoid an ink-color flash.
+        let fg = self.material_ink(rect, reveal).fg;
+        let search_alpha = egui::remap_clamp(extent, 0.82..=1.0, 0.0..=1.0);
+        if self.taskbar_is_vertical() {
             ui.painter().text(
-                tray_pressed_center(top.center(), self.assistant_press_levels[0]),
+                tray_pressed_center(ring.center(), self.assistant_press_levels[0]),
                 Align2::CENTER_CENTER,
                 egui_phosphor::regular::CIRCLE_NOTCH,
                 FontId::proportional(25.0 * scale * icon_scale),
                 fg,
             );
-            ui.painter().text(
-                tray_pressed_center(bottom.center(), self.assistant_press_levels[1]),
-                Align2::CENTER_CENTER,
-                egui_phosphor::regular::MAGNIFYING_GLASS,
-                FontId::proportional(18.0 * scale * icon_scale),
+            if search_alpha > 0.0 {
+                ui.painter().text(
+                    tray_pressed_center(search.center(), self.assistant_press_levels[1]),
+                    Align2::CENTER_CENTER,
+                    egui_phosphor::regular::MAGNIFYING_GLASS,
+                    FontId::proportional(18.0 * scale * icon_scale),
+                    fg.gamma_multiply(search_alpha),
+                );
+            }
+        } else {
+            paint_assistant_tray_visual(
+                ui.painter(),
+                rect,
+                reveal,
+                scale,
+                icon_scale,
                 fg,
+                self.assistant_press_levels,
+                search_alpha,
             );
-            return;
         }
-
-        let assistant_rect = Rect::from_min_max(
-            pos2(rect.left() + 7.0 * scale, rect.top() + 6.0 * scale),
-            pos2(rect.left() + 65.0 * scale, rect.bottom() - 6.0 * scale),
-        );
-        let search_rect = Rect::from_min_max(
-            pos2(rect.left() + 68.0 * scale, rect.top() + 6.0 * scale),
-            pos2(rect.right() - 7.0 * scale, rect.bottom() - 6.0 * scale),
-        );
-        let assistant = ui.interact(
-            assistant_rect,
-            ui.id().with("assistant-tray-button"),
-            Sense::click(),
-        );
-        let search = ui.interact(
-            search_rect,
-            ui.id().with("assistant-tray-search"),
-            Sense::click(),
-        );
-
-        if assistant.hovered() || search.hovered() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        }
-
-        animate_level(
-            &mut self.assistant_press_levels[0],
-            if assistant.is_pointer_button_down_on() {
-                1.0
-            } else {
-                0.0
-            },
-            dt,
-            24.0,
-            15.0,
-        );
-        animate_level(
-            &mut self.assistant_press_levels[1],
-            if search.is_pointer_button_down_on() {
-                1.0
-            } else {
-                0.0
-            },
-            dt,
-            24.0,
-            15.0,
-        );
-
-        paint_assistant_tray_visual(
-            ui.painter(),
-            rect,
-            reveal,
-            scale,
-            icon_scale,
-            fg,
-            self.assistant_press_levels[0],
-            self.assistant_press_levels[1],
-        );
     }
 
     fn music_button_rect(&self, desktop_rect: Rect, reveal: f32) -> Rect {

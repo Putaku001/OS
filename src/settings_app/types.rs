@@ -105,7 +105,10 @@ pub(crate) struct DesktopOverlays {
 
 impl Default for DesktopOverlays {
     fn default() -> Self {
-        Self { development_filter: true, grid: true }
+        Self {
+            development_filter: cfg!(debug_assertions),
+            grid: cfg!(debug_assertions),
+        }
     }
 }
 

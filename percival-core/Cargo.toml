@@ -1,0 +1,38 @@
+[package]
+name = "percival-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Orquestador local de telemetría para el escritorio de Windows"
+publish = false
+
+[[bin]]
+name = "percival-core"
+path = "src/main.rs"
+required-features = ["daemon"]
+
+[features]
+default = ["daemon"]
+daemon = [
+    "dep:ctrlc",
+    "dep:sysinfo",
+    "windows/Win32_System_LibraryLoader",
+    "windows/Win32_System_Performance",
+    "windows/Win32_Graphics_Gdi",
+    "windows/Win32_Graphics_Dwm",
+    "windows/Win32_UI_Input_KeyboardAndMouse",
+    "windows/Win32_UI_WindowsAndMessaging",
+]
+
+[dependencies]
+anyhow = "1.0"
+ctrlc = { version = "3.4", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"], optional = true }
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+] }

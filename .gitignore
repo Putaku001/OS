@@ -1,7 +1,18 @@
 # Compilaciones de Cargo y archivos temporales de Rust
-/target/
-/target_*/
-/.codex-target*/
+target/
+target_*/
+.codex-target*/
+*.exe
+*.dll
+*.lib
+*.exp
+*.obj
+*.rlib
+*.rmeta
+*.ilk
+*.partial
+*.temp
+*~
 **/*.rs.bk
 *.pdb
 
@@ -16,6 +27,7 @@
 
 # Estado local de MBS y de WebView2
 desktop-layout.bin
+desktop-view.bin
 appearance.conf
 *.sqlite
 *.sqlite-*

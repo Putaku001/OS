@@ -104,9 +104,9 @@ fn paint_mbs_customization_detail(
             ui.spacing_mut().interact_size.y = 32.0;
             ui.spacing_mut().scroll.floating = false;
             ui.spacing_mut().scroll.bar_width = 6.0;
-            let mut scroll = egui::ScrollArea::vertical();
+            let scroll = egui::ScrollArea::vertical();
             #[cfg(debug_assertions)]
-            if std::env::args().any(|arg| arg == "--mbs-review-bottom")
+            let scroll = if std::env::args().any(|arg| arg == "--mbs-review-bottom")
                 && !ui.ctx().data_mut(|data| {
                     let id = Id::new("mbs-review-bottom-positioned");
                     let positioned = data.get_temp::<bool>(id).unwrap_or(false);
@@ -114,8 +114,10 @@ fn paint_mbs_customization_detail(
                     positioned
                 })
             {
-                scroll = scroll.vertical_scroll_offset(10000.0);
-            }
+                scroll.vertical_scroll_offset(10000.0)
+            } else {
+                scroll
+            };
             scroll
                 .id_salt("mbs-appearance-scroll")
                 .auto_shrink([false, false])

@@ -210,6 +210,15 @@ impl DesktopApp {
         let Some(mut menu) = self.desktop_context.menu.take() else {
             return;
         };
+        // A press on Percival dismisses the ring without invoking the action underneath.
+        if self.percival.layout.is_some_and(|overlay| {
+            ctx.input(|i| i.pointer.any_pressed() && i.pointer.latest_pos().is_some_and(|p| {
+                overlay.bar.contains(p) || overlay.metrics.contains(p)
+            }))
+        }) {
+            ctx.request_repaint();
+            return;
+        }
         match menu.show(ctx, rect, system_surface_palette(&self.system_appearance)) {
             interaction::Outcome::Stay => {
                 self.desktop_context.menu = Some(menu);

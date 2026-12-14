@@ -87,6 +87,14 @@ fn interact_shell_pointer_regions(ui: &mut Ui, regions: &[(&str, Rect)]) {
 impl DesktopApp {
     fn shell_pointer_regions(&self, desktop_rect: Rect) -> Vec<(&'static str, Rect)> {
         let mut regions = Vec::with_capacity(13);
+        if let Some([upper, right]) = self.percival.menu_regions(desktop_rect) {
+            regions.push(("environment-upper", upper));
+            regions.push(("environment-right", right));
+        }
+        if let Some(layout) = self.percival.layout {
+            regions.push(("percival-bar", layout.bar));
+            regions.push(("percival-metrics", layout.metrics));
+        }
         if self.taskbar_reveal > 0.01 {
             regions.push((
                 "taskbar",
@@ -112,7 +120,7 @@ impl DesktopApp {
         if assistant > 0.01 {
             regions.push((
                 "assistant-tray",
-                self.assistant_tray_rect(desktop_rect, assistant),
+                self.assistant_layout(self.assistant_tray_rect(desktop_rect, assistant)).surface,
             ));
         }
         for (name, reveal, rect) in [
@@ -210,7 +218,8 @@ impl DesktopApp {
         desktop_rect: Rect,
         pointer: Option<Pos2>,
     ) -> bool {
-        self.mbs.overlay_active()
+        self.percival.covers_desktop()
+            || self.mbs.overlay_active()
             || self.desktop_context.active()
             || self.pending_desktop_drop.is_some()
             || ctx.memory(|memory| memory.any_popup_open())
